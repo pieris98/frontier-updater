@@ -1,0 +1,30 @@
+{
+  "name": "frontier-updater",
+  "private": true,
+  "version": "0.1.0-alpha",
+  "license": "LGPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/pieris98/frontier-updater.git"
+  },
+  "homepage": "https://github.com/pieris98/frontier-updater#readme",
+  "bugs": {
+    "url": "https://github.com/pieris98/frontier-updater/issues"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "workspaces": [
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @frontier-updater/core && npm run build -w @frontier-updater/opencode && npm run build -w @frontier-updater/cli",
+    "test": "npm run build && npm run test --workspaces",
+    "typecheck": "npm run typecheck -w @frontier-updater/core && npm run typecheck -w @frontier-updater/opencode && npm run typecheck -w @frontier-updater/cli"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "typescript": "^5.7.0"
+  }
+}
