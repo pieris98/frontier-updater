@@ -79,7 +79,10 @@ log "Installing workspace dependencies and building..."
   npm run build >/dev/null
 )
 
-PLUGIN_ENTRY="$INSTALL_DIR/packages/opencode/dist/src/index.js"
+PLUGIN_ENTRY="$INSTALL_DIR/plugins/opencode/dist/src/index.js"
+if [ ! -f "$PLUGIN_ENTRY" ]; then
+  PLUGIN_ENTRY="$INSTALL_DIR/packages/opencode/dist/src/index.js"
+fi
 CLI_ENTRY="$INSTALL_DIR/packages/cli/dist/src/bin.js"
 
 if [ ! -f "$PLUGIN_ENTRY" ] || [ ! -f "$CLI_ENTRY" ]; then

@@ -9,8 +9,9 @@ Thank you for your interest in contributing to **Frontier Updater**! This projec
 Frontier Updater is an npm workspaces monorepo written in strict TypeScript (Node.js >= 18, zero third-party runtime dependencies):
 
 - `packages/core` (`@frontier-updater/core`): Harness-agnostic engine — `modeluri` URI parsing/resolution, cached `registry.json` & MCP `2026-07-28` clients, config store, smoke-test cache, lockfiles, and transactional `UpdateEngine`.
-- `packages/opencode` (`@frontier-updater/opencode`): Thin OpenCode v2/v1 plugin adapter implementing `HarnessAdapter`.
 - `packages/cli` (`@frontier-updater/cli`): CLI helper for bootstrapping and managing user configs.
+- `plugins/opencode` (`@frontier-updater/opencode`): Dedicated OpenCode v2/v1 plugin variant implementing `HarnessAdapter`.
+- `plugins/<harness>` *(future)*: Additional harness-specific plugin variants (Claude Code, Pi, Hermes).
 
 ---
 
@@ -47,7 +48,7 @@ When contributing code or adding a new harness adapter, please preserve these co
 
 To support a new agent harness (e.g., Claude Code, Pi, Hermes):
 
-1. Create a new workspace package under `packages/<harness-name>/`.
+1. Create a new workspace package under `plugins/<harness-name>/`.
 2. Implement the `HarnessAdapter` interface from `@frontier-updater/core`:
    - `getConfiguredModels()` — read configured provider/model bindings without touching secrets.
    - `smokeTest(provider, candidateModelId, signal, trackKey)` — run an ephemeral, non-visible check using the harness's own provider runtime and respect `AbortSignal`.

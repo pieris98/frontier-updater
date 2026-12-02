@@ -16,7 +16,8 @@
     "node": ">=18.0.0"
   },
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "plugins/*"
   ],
   "scripts": {
     "build": "npm run build -w @frontier-updater/core && npm run build -w @frontier-updater/opencode && npm run build -w @frontier-updater/cli",
