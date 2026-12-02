@@ -36,19 +36,33 @@ Verified live against **Z.AI Coding Plan** and **Antigravity Google** — see [r
 
 ---
 
-## Workspace Packages
+## Repository Structure
 
-| Package | Description | Runtime Deps |
-| :--- | :--- | :---: |
-| [`@frontier-updater/core`](./packages/core) | `modeluri` v0.2.0 parser/resolver, cached registry & MCP clients, config store, smoke-test cache, and transactional `UpdateEngine` | `0` |
-| [`@frontier-updater/opencode`](./packages/opencode) | OpenCode v2/v1 plugin adapter (`HarnessAdapter`), JSONC config I/O, ephemeral smoke tests, TUI toast notifications | `@frontier-updater/core` |
-| [`@frontier-updater/cli`](./packages/cli) | `frontier-updater` CLI helper to bootstrap configs, toggle subscriptions, switch modes/backends, and clear caches | `@frontier-updater/core`, `@frontier-updater/opencode` |
+Shared packages live in `packages/`, while harness-specific plugin variants live in `plugins/`:
+
+| Path | Package | Description | Runtime Deps |
+| :--- | :--- | :--- | :---: |
+| [`packages/core`](./packages/core) | `@frontier-updater/core` | `modeluri` v0.2.0 parser/resolver, cached registry & MCP clients, config store, smoke-test cache, and transactional `UpdateEngine` | `0` |
+| [`packages/cli`](./packages/cli) | `@frontier-updater/cli` | `frontier-updater` CLI helper to bootstrap configs, toggle subscriptions, switch modes/backends, and clear caches | `@frontier-updater/core`, `@frontier-updater/opencode` |
+| [`plugins/opencode`](./plugins/opencode) | `@frontier-updater/opencode` | **OpenCode** plugin variant (v2/v1 adapter, JSONC config I/O, ephemeral smoke tests, TUI toast notifications) — see [OpenCode README](./plugins/opencode/README.md) | `@frontier-updater/core` |
 
 ---
 
-## Quick Start (Development / Alpha)
+## Quick Start (OpenCode One-Line Install)
 
-Requires **Node.js >= 18**.
+Requires **Node.js >= 18** and `git`. Installs into `~/.local/share/frontier-updater`, registers the OpenCode v2 plugin at `~/.config/opencode/plugins/frontier-updater/tui.js`, installs `~/.local/bin/frontier-updater`, and bootstraps `~/.config/frontier-updater/config.json` in safe **`notify`** mode:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/pieris98/frontier-updater/main/scripts/install-opencode.sh | sh
+```
+
+To uninstall cleanly at any time (leaves your `opencode.json` untouched):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/pieris98/frontier-updater/main/scripts/install-opencode.sh | sh -s -- --uninstall
+```
+
+### From Source (Development)
 
 ```bash
 git clone https://github.com/pieris98/frontier-updater.git
