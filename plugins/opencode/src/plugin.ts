@@ -57,6 +57,10 @@ export function createFrontierUpdaterPlugin(
 
         const adapter = new OpenCodeAdapter({
           client: input.client,
+          showOnlyUpdates: config.showOnlyUpdates,
+          onShowOnlyUpdatesSelected: async () => {
+            await configStore.setShowOnlyUpdates(true);
+          },
           ...(pluginOptions.opencodeConfigPath !== undefined
             ? { configPath: pluginOptions.opencodeConfigPath }
             : {}),

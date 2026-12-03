@@ -14,6 +14,7 @@ import { parseModelUri } from "./uri.js";
 export const DEFAULT_CONFIG: PluginConfig = {
   mode: "notify",
   resolverBackend: "registry",
+  showOnlyUpdates: false,
   cacheTtlHours: 12,
   testCacheTtlHours: 24,
   deniedTestCacheTtlHours: 6,
@@ -68,6 +69,14 @@ export function validateConfig(raw: unknown): PluginConfig {
       : obj["resolverBackend"];
   if (!isResolverBackend(resolverBackend)) {
     throw new Error(`Invalid config: 'resolverBackend' must be "registry" or "mcp"`);
+  }
+
+  const showOnlyUpdates =
+    obj["showOnlyUpdates"] === undefined
+      ? DEFAULT_CONFIG.showOnlyUpdates
+      : obj["showOnlyUpdates"];
+  if (typeof showOnlyUpdates !== "boolean") {
+    throw new Error(`Invalid config: 'showOnlyUpdates' must be a boolean`);
   }
 
   const defaultPreviewPolicy =
@@ -171,6 +180,7 @@ export function validateConfig(raw: unknown): PluginConfig {
   return {
     mode,
     resolverBackend,
+    showOnlyUpdates,
     cacheTtlHours,
     testCacheTtlHours,
     deniedTestCacheTtlHours,
@@ -265,6 +275,13 @@ export class ConfigStore {
         },
       },
     };
+    await this.save(updated);
+    return updated;
+  }
+
+  public async setShowOnlyUpdates(showOnlyUpdates: boolean): Promise<PluginConfig> {
+    const current = await this.load();
+    const updated: PluginConfig = { ...current, showOnlyUpdates };
     await this.save(updated);
     return updated;
   }

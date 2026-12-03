@@ -27,6 +27,14 @@ export interface OpenCodeAdapterOptions {
    * smoke test against the newly applied model to guarantee the updated config works.
    */
   readonly verifyAfterApply?: boolean;
+  /**
+   * When true, suppresses skipped/failed provider lines and only shows updates/reverts.
+   */
+  readonly showOnlyUpdates?: boolean;
+  /**
+   * Invoked when the user clicks "Show only updates" in the interactive startup dialog.
+   */
+  readonly onShowOnlyUpdatesSelected?: () => Promise<void> | void;
 }
 
 function classifyErrorStatus(err: unknown): {
@@ -50,20 +58,46 @@ function classifyErrorStatus(err: unknown): {
   return { status: "error", reason: text };
 }
 
-export function formatToastForRun(result: UpdateRunResult): OpencodeToastBody | null {
+/**
+ * Normalizes model-specific error strings so repeated errors across multiple models
+ * of the same provider collapse cleanly into one provider-level reason.
+ */
+export function normalizeSkipReason(reason: string): string {
+  return reason
+    .replace(/^Cannot initialize [^\s:]+:\s*/i, "")
+    .replace(/^(Model not found):\s*[^\s]+$/i, "$1")
+    .replace(/:\s*model:[^\s]+$/i, "")
+    .trim();
+}
+
+export interface FormatToastOptions {
+  readonly showOnlyUpdates?: boolean;
+}
+
+export function formatToastForRun(
+  result: UpdateRunResult,
+  options: FormatToastOptions = {},
+): OpencodeToastBody | null {
+  const showOnlyUpdates = options.showOnlyUpdates ?? false;
   const updated = result.results.filter((r) => r.action === "updated");
   const notify = result.results.filter((r) => r.action === "notify");
   const reverted = result.results.filter((r) => r.action === "reverted");
-  const failed = result.results.filter(
-    (r) => r.action === "skipped-test-failed" || r.action === "error",
-  );
+  const criticalErrors = result.results.filter((r) => r.revertFailed);
+  const failed = showOnlyUpdates
+    ? criticalErrors
+    : result.results.filter(
+        (r) => r.action === "skipped-test-failed" || r.action === "error",
+      );
+  const warnings = showOnlyUpdates
+    ? result.warnings.filter((w) => w.startsWith("CRITICAL"))
+    : result.warnings;
 
   if (
     updated.length === 0 &&
     notify.length === 0 &&
     reverted.length === 0 &&
     failed.length === 0 &&
-    result.warnings.length === 0
+    warnings.length === 0
   ) {
     return null;
   }
@@ -85,18 +119,36 @@ export function formatToastForRun(result: UpdateRunResult): OpencodeToastBody | 
       `Reverted ${item.provider}/${item.trackKey} back to ${item.revertedTo ?? item.currentModelId} (${item.error ?? "verification failed"})`,
     );
   }
+
+  // Group skipped/failed models per provider so each provider's error is shown once.
+  const skipsByProvider = new Map<
+    string,
+    { count: number; reasons: Set<string> }
+  >();
   for (const item of failed) {
-    const reason = item.error ?? item.smokeTest?.reason ?? "check failed";
-    lines.push(
-      `Skipped ${item.provider}/${item.trackKey} → ${item.candidateModelId ?? item.requestedUri}: ${reason}`,
-    );
+    const rawReason = item.error ?? item.smokeTest?.reason ?? "check failed";
+    const normalized = normalizeSkipReason(rawReason);
+    const group = skipsByProvider.get(item.provider) ?? {
+      count: 0,
+      reasons: new Set<string>(),
+    };
+    group.count += 1;
+    group.reasons.add(normalized);
+    skipsByProvider.set(item.provider, group);
   }
-  for (const w of result.warnings) {
+
+  for (const [provider, group] of skipsByProvider.entries()) {
+    const label = group.count === 1 ? "1 model" : `${group.count} models`;
+    const reasonText = [...group.reasons].join("; ");
+    lines.push(`Skipped ${provider} (${label}): ${reasonText}`);
+  }
+
+  for (const w of warnings) {
     lines.push(`Warning: ${w}`);
   }
 
   const variant: OpencodeToastBody["variant"] =
-    reverted.length > 0 || result.results.some((r) => r.revertFailed)
+    reverted.length > 0 || criticalErrors.length > 0
       ? "error"
       : failed.length > 0
         ? "warning"
@@ -131,6 +183,8 @@ export class OpenCodeAdapter implements HarnessAdapter {
   private readonly directory?: string;
   private readonly createBackupOnWrite: boolean;
   private readonly verifyAfterApply: boolean;
+  private readonly showOnlyUpdates: boolean;
+  private readonly onShowOnlyUpdatesSelected?: () => Promise<void> | void;
   private lastReadHash?: string;
   private readonly preEditSnapshots = new Map<string, string>();
   private readonly writtenHashes = new Map<string, string>();
@@ -142,6 +196,10 @@ export class OpenCodeAdapter implements HarnessAdapter {
     if (options.directory !== undefined) this.directory = options.directory;
     this.createBackupOnWrite = options.createBackupOnWrite ?? true;
     this.verifyAfterApply = options.verifyAfterApply ?? true;
+    this.showOnlyUpdates = options.showOnlyUpdates ?? false;
+    if (options.onShowOnlyUpdatesSelected !== undefined) {
+      this.onShowOnlyUpdatesSelected = options.onShowOnlyUpdatesSelected;
+    }
   }
 
   private async getConfigPath(): Promise<string> {
@@ -455,10 +513,43 @@ export class OpenCodeAdapter implements HarnessAdapter {
   }
 
   public async notify(result: UpdateRunResult): Promise<void> {
-    const toast = formatToastForRun(result);
+    const toast = formatToastForRun(result, {
+      showOnlyUpdates: this.showOnlyUpdates,
+    });
     if (!toast) return;
 
-    // OpenCode v2 TUI toast API (`ctx.ui.toast.show(...)` or callable `ctx.ui.toast(...)`)
+    // Preferred (OpenCode v2): interactive dialog that stays open until dismissed
+    // with "OK" and "Show only updates" buttons.
+    if (this.client.ui?.dialog) {
+      try {
+        if (!this.showOnlyUpdates && this.client.ui.dialog.confirm) {
+          const confirmed = await this.client.ui.dialog.confirm({
+            title: toast.title ?? "Frontier Updater",
+            message: toast.message,
+            label: {
+              confirm: "OK",
+              cancel: "Show only updates",
+            },
+          });
+          // `false` = user explicitly chose "Show only updates" (whereas `undefined` = Esc).
+          if (confirmed === false && this.onShowOnlyUpdatesSelected) {
+            await this.onShowOnlyUpdatesSelected();
+          }
+          return;
+        }
+        if (this.client.ui.dialog.alert) {
+          await this.client.ui.dialog.alert({
+            title: toast.title ?? "Frontier Updater",
+            message: toast.message,
+          });
+          return;
+        }
+      } catch {
+        // Fall through to toast fallback if dialog fails.
+      }
+    }
+
+    // Fallback: OpenCode v2 TUI toast API (`ctx.ui.toast.show(...)` or callable `ctx.ui.toast(...)`)
     if (this.client.ui?.toast) {
       try {
         if (typeof this.client.ui.toast === "function") {

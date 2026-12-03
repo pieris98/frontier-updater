@@ -95,6 +95,7 @@ export interface SubscriptionConfig {
 export interface PluginConfig {
   readonly mode: UpdateMode;
   readonly resolverBackend: ResolverBackendKind;
+  readonly showOnlyUpdates: boolean;
   readonly cacheTtlHours: number;
   readonly testCacheTtlHours: number;
   readonly deniedTestCacheTtlHours: number;

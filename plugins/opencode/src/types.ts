@@ -22,6 +22,20 @@ export interface OpencodeGenerateTextInput {
  * plugin context (`ctx.generate.text` + `ctx.ui.toast`).
  * Keeps @frontier-updater/opencode free of hard runtime SDK version pinning.
  */
+export interface OpencodeDialogConfirmOptions {
+  readonly title: string;
+  readonly message: string;
+  readonly label?: {
+    readonly confirm?: string;
+    readonly cancel?: string;
+  };
+}
+
+export interface OpencodeDialogAlertOptions {
+  readonly title: string;
+  readonly message: string;
+}
+
 export interface OpencodeClientLike {
   readonly generate?: {
     text(input: OpencodeGenerateTextInput): Promise<{ readonly text?: string } | unknown>;
@@ -56,6 +70,12 @@ export interface OpencodeClientLike {
     readonly toast?:
       | ((input: OpencodeToastBody) => unknown)
       | { readonly show: (input: OpencodeToastBody) => unknown };
+    readonly dialog?: {
+      readonly confirm?: (
+        options: OpencodeDialogConfirmOptions,
+      ) => Promise<boolean | undefined>;
+      readonly alert?: (options: OpencodeDialogAlertOptions) => Promise<void>;
+    };
   };
 }
 

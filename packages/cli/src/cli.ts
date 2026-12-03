@@ -37,6 +37,7 @@ Usage:
   frontier-updater enable <provider>
   frontier-updater disable <provider>
   frontier-updater preview <provider> <ga-only|opt-in>
+  frontier-updater show-only-updates <on|off>
   frontier-updater track <provider> <trackKey> <modeluri>
   frontier-updater untrack <provider> <trackKey>
   frontier-updater cache-clear [--provider <name>]
@@ -100,6 +101,7 @@ export async function runCli(
         io.stdout(`Mode:             ${cfg.mode}`);
         io.stdout(`Resolver backend: ${cfg.resolverBackend}`);
         io.stdout(`Preview policy:   ${cfg.defaultPreviewPolicy}`);
+        io.stdout(`Show only updates:${cfg.showOnlyUpdates ? " true" : " false"}`);
         const subs = Object.entries(cfg.subscriptions);
         if (subs.length === 0) {
           io.stdout("Subscriptions:    (none configured — run `frontier-updater init-opencode` or `track`)");
@@ -181,6 +183,18 @@ export async function runCli(
         };
         await store.save(updated);
         io.stdout(`Set previewPolicy for "${provider}" to "${policy}".`);
+        return 0;
+      }
+
+      case "show-only-updates": {
+        const val = args[1];
+        if (val !== "on" && val !== "off" && val !== "true" && val !== "false") {
+          io.stderr(`Usage: frontier-updater show-only-updates <on|off>`);
+          return 2;
+        }
+        const enabled = val === "on" || val === "true";
+        await store.setShowOnlyUpdates(enabled);
+        io.stdout(`Set showOnlyUpdates to ${enabled}.`);
         return 0;
       }
 

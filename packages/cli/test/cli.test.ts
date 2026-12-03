@@ -64,12 +64,14 @@ describe("@frontier-updater/cli", () => {
       );
       assert.equal(await runCli(["disable", "zai-coding-plan"], { configPath, io }), 0);
       assert.equal(await runCli(["preview", "google", "opt-in"], { configPath, io }), 0);
+      assert.equal(await runCli(["show-only-updates", "on"], { configPath, io }), 0);
       assert.equal(await runCli(["status"], { configPath, io }), 0);
 
       const store = new ConfigStore(configPath);
       const cfg = await store.load();
       assert.equal(cfg.mode, "auto");
       assert.equal(cfg.resolverBackend, "mcp");
+      assert.equal(cfg.showOnlyUpdates, true);
       assert.equal(cfg.subscriptions["zai-coding-plan"]?.enabled, false);
       assert.equal(
         cfg.subscriptions["zai-coding-plan"]?.tracks["model"],
